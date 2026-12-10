@@ -99,6 +99,17 @@
   #viewer img { max-width:100%; max-height:100%; }
   #toast { position:fixed; left:50%; bottom:calc(96px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:#fff; color:#000; padding:8px 14px; border-radius:18px; font-size:13px; opacity:0; transition:opacity .2s; pointer-events:none; z-index:20; max-width:88%; text-align:center; font-weight:500; }
   #toast.on { opacity:1; }
+  .pgrid .it { position:relative; }
+  .pgrid.sel .it::after { content:''; position:absolute; top:6px; right:6px; width:20px; height:20px; border-radius:50%; border:2px solid #fff; background:#0005; }
+  .pgrid.sel .it.picked::after { background:var(--acc) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12l4 4 8-9' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/14px no-repeat; border-color:var(--acc); }
+  .pgrid.sel .it.picked img { opacity:.6; transform:scale(.94); }
+  .pgrid img { transition:transform .15s, opacity .15s; }
+  .pbar button.danger, .pbar button.danger svg { color:var(--acc); }
+  .pbar button:disabled { opacity:.35; }
+  #toast { display:flex; align-items:center; gap:12px; }
+  #toast.on { pointer-events:auto; }
+  #toastAct { color:var(--acc); font-weight:700; display:none; }
+  #toastAct.on { display:inline; }
 </style>
 </head>
 <body>
@@ -126,15 +137,22 @@
   <div class="top">
     <button class="pill" id="closePosts"><svg viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M15 5l-7 7 7 7"/></svg>Editar</button>
     <h1 id="postsTitle" style="margin:0 auto">Posts</h1>
-    <button class="pill" id="diceAllBtn">Fondos nuevos</button>
+    <button class="pill" id="selBtn">Seleccionar</button>
   </div>
   <div class="stale" id="stale">El estilo cambió desde que generaste <button class="pill" id="rerenderBtn">Aplicar</button></div>
   <div class="prog" id="prog"><i></i></div>
   <div class="pgrid" id="grid"></div>
-  <div class="pbar">
+  <div class="pbar" id="pbarMain">
     <button id="saveAllBtn"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Guardar todo</button>
     <button id="shareAllBtn"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/></svg>Compartir</button>
+    <button id="diceAllBtn"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1" fill="currentColor"/><circle cx="15" cy="15" r="1" fill="currentColor"/><circle cx="15" cy="9" r="1" fill="currentColor"/><circle cx="9" cy="15" r="1" fill="currentColor"/></svg>Fondos</button>
     <button id="zipBtn"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 3v2M12 7v2M12 11v2M10.5 15h3v3h-3z"/></svg>ZIP</button>
+  </div>
+  <div class="pbar" id="pbarSel" style="display:none">
+    <button id="selAll"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/></svg>Todos</button>
+    <button id="selSave"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Guardar</button>
+    <button id="selShare"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/></svg>Compartir</button>
+    <button id="selDel" class="danger"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>Borrar</button>
   </div>
 </div>
 
@@ -148,12 +166,13 @@
   <div class="pbar" style="position:static">
     <button id="vwPrev"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Anterior</button>
     <button id="vwSave"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Guardar</button>
+    <button id="vwDel" class="danger"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>Borrar</button>
     <button id="vwShare"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/></svg>Compartir</button>
     <button id="vwNext"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>Siguiente</button>
   </div>
 </div>
 
-<div id="toast"></div>
+<div id="toast"><span id="toastMsg"></span><button id="toastAct"></button></div>
 <input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2,font/*,application/octet-stream" hidden>
 
 <script src="render.js"></script>

@@ -18,8 +18,12 @@ const phrases = () => phrasesText.split('\n').map((s) => s.trim()).filter(Boolea
 const SAMPLE = 'Toca “Frases” y pega tu texto';
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
 
-function toast(msg, ms = 2000) {
-  const t = $('toast'); t.textContent = msg; t.classList.add('on');
+function toast(msg, ms = 2000, action, onAction) {
+  const t = $('toast'), a = $('toastAct');
+  $('toastMsg').textContent = msg;
+  a.textContent = action || ''; a.classList.toggle('on', !!action);
+  a.onclick = () => { t.classList.remove('on'); onAction && onAction(); };
+  t.classList.add('on');
   clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), ms);
 }
 function saveSettings() { LS.set('pg.settings', S); }
@@ -341,7 +345,7 @@ async function renderItem(it, i) {
   const blob = await canvasToBlob(canvas);
   if (it.url) URL.revokeObjectURL(it.url);
   it.blob = blob; it.url = URL.createObjectURL(blob); it.hex = hex;
-  it.name = `post_${String(i + 1).padStart(2, '0')}_${hex.slice(1)}.${S.format === 'png' ? 'png' : 'jpg'}`;
+  
 }
 
 async function generateAll(keepSeeds) {
@@ -352,7 +356,7 @@ async function generateAll(keepSeeds) {
     items.forEach((it) => it.url && URL.revokeObjectURL(it.url));
     items = list.map((text) => ({ text, seed: newSeed() }));
   }
-  busy = true; setBusyUI(true); openPosts(); renderGrid();
+  setSelMode(false); busy = true; setBusyUI(true); openPosts(); renderGrid();
   const prog = $('prog'); prog.style.display = 'block';
   for (let i = 0; i < items.length; i++) {
     prog.firstElementChild.style.width = `${(i / items.length) * 100}%`;
@@ -367,7 +371,7 @@ async function generateAll(keepSeeds) {
   busy = false; setBusyUI(false); updateStale(); updateCount();
   toast(`${items.length} posts listos`);
 }
-function setBusyUI(b) { ['genBtn', 'saveAllBtn', 'shareAllBtn', 'zipBtn', 'diceAllBtn', 'rerenderBtn'].forEach((id) => ($(id).disabled = b)); }
+function setBusyUI(b) { ['genBtn', 'saveAllBtn', 'shareAllBtn', 'zipBtn', 'diceAllBtn', 'rerenderBtn', 'selBtn'].forEach((id) => ($(id).disabled = b)); }
 function updateStale() { $('stale').classList.toggle('on', items.length > 0 && !busy && !!renderedWith && renderedWith !== styleSig()); }
 function updateCount() {
   const n = phrases().length;
@@ -381,7 +385,9 @@ function renderGrid() {
   if (!items.length) { g.appendChild(h(`<div class="empty">Aún no hay posts.<br>Toca <b>Generar</b>.</div>`)); return; }
   items.forEach((it, i) => {
     const d = h(`<div class="it" id="cell${i}"></div>`);
-    d.onclick = () => it.url && openViewer(i);
+    if (picked.has(it)) d.classList.add('picked');
+    d.onclick = () => { if (selMode) togglePick(it, d); else if (it.url) openViewer(i); };
+    d.oncontextmenu = (e) => { e.preventDefault(); if (!selMode && !busy) { setSelMode(true); togglePick(it, d); } };
     g.appendChild(d); updateCell(i);
   });
 }
@@ -392,7 +398,58 @@ function updateCell(i) {
   img.src = it.url;
 }
 function openPosts() { $('postsView').classList.add('on'); updateStale(); updateCount(); if (!$('grid').children.length) renderGrid(); }
-function closePosts() { $('postsView').classList.remove('on'); schedulePreview(); }
+function closePosts() { setSelMode(false); $('postsView').classList.remove('on'); schedulePreview(); }
+
+/* ========== Selección y borrado ========== */
+let selMode = false;
+const picked = new Set();
+function setSelMode(on) {
+  selMode = on; picked.clear();
+  $('grid').classList.toggle('sel', on);
+  document.querySelectorAll('#grid .it').forEach((d) => d.classList.remove('picked'));
+  $('pbarMain').style.display = on ? 'none' : '';
+  $('pbarSel').style.display = on ? '' : 'none';
+  $('selBtn').textContent = on ? 'Cancelar' : 'Seleccionar';
+  $('closePosts').style.visibility = on ? 'hidden' : '';
+  updateSelUI();
+}
+function togglePick(it, d) {
+  if (picked.has(it)) picked.delete(it); else picked.add(it);
+  d.classList.toggle('picked', picked.has(it)); updateSelUI();
+}
+function updateSelUI() {
+  if (!selMode) { updateCount(); return; }
+  const n = picked.size;
+  $('postsTitle').textContent = n ? `${n} seleccionado${n > 1 ? 's' : ''}` : 'Toca para elegir';
+  ['selSave', 'selShare', 'selDel'].forEach((id) => ($(id).disabled = !n));
+  $('selAll').lastChild.textContent = n === items.length && n ? 'Ninguno' : 'Todos';
+}
+function deleteItems(list) {
+  if (!list.length || busy) return;
+  const backup = items.slice();
+  items = items.filter((it) => !list.includes(it));
+  if (selMode) setSelMode(false);
+  if (viewerIdx >= 0) {
+    if (!items.length) closeViewer();
+    else openViewer(Math.min(viewerIdx, items.length - 1));
+  }
+  renderGrid(); updateCount(); updateStale();
+  let undone = false;
+  toast(`${list.length} post${list.length > 1 ? 's' : ''} borrado${list.length > 1 ? 's' : ''}`, 5000, 'Deshacer', () => {
+    undone = true; items = backup; renderGrid(); updateCount(); updateStale();
+  });
+  setTimeout(() => { if (!undone) list.forEach((it) => it.url && URL.revokeObjectURL(it.url)); }, 6000);
+}
+$('selBtn').onclick = () => { if (!items.length) return toast('No hay posts'); if (!busy) setSelMode(!selMode); };
+$('selAll').onclick = () => {
+  const all = picked.size !== items.length;
+  picked.clear(); if (all) items.forEach((it) => picked.add(it));
+  document.querySelectorAll('#grid .it').forEach((d, i) => d.classList.toggle('picked', picked.has(items[i])));
+  updateSelUI();
+};
+$('selDel').onclick = () => deleteItems([...picked]);
+$('selSave').onclick = () => saveFiles(asFiles(items.filter((it) => picked.has(it) && it.blob)));
+$('selShare').onclick = () => shareFiles(asFiles(items.filter((it) => picked.has(it) && it.blob)));
 
 /* ========== Exportar ========== */
 function blobToB64(blob) {
@@ -415,7 +472,9 @@ function browserDownload(name, blob) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
-const ready = () => items.filter((it) => it.blob);
+const fileName = (it, i) => `post_${String(i + 1).padStart(2, '0')}_${it.hex.slice(1)}.${it.blob.type === 'image/png' ? 'png' : 'jpg'}`;
+const asFiles = (list) => list.map((it) => ({ name: fileName(it, items.indexOf(it)), blob: it.blob }));
+const ready = () => asFiles(items.filter((it) => it.blob));
 
 async function saveFiles(files) {
   if (!files.length) return toast('No hay posts para guardar');
@@ -498,6 +557,7 @@ $('fontFile').onchange = async (e) => {
 /* ========== Eventos ========== */
 window.handleBack = () => {
   if (viewerIdx >= 0) { closeViewer(); return true; }
+  if (selMode) { setSelMode(false); return true; }
   if ($('postsView').classList.contains('on')) { closePosts(); return true; }
   if (!$('panel').classList.contains('closed')) { closePanel(); return true; }
   return false;
@@ -517,8 +577,9 @@ $('vwClose').onclick = closeViewer;
 $('vwPrev').onclick = () => openViewer((viewerIdx - 1 + items.length) % items.length);
 $('vwNext').onclick = () => openViewer((viewerIdx + 1) % items.length);
 $('vwDice').onclick = () => rerollOne(viewerIdx);
-$('vwSave').onclick = () => saveFiles([items[viewerIdx]]);
-$('vwShare').onclick = () => shareFiles([items[viewerIdx]]);
+$('vwDel').onclick = () => deleteItems([items[viewerIdx]]);
+$('vwSave').onclick = () => saveFiles(asFiles([items[viewerIdx]]));
+$('vwShare').onclick = () => shareFiles(asFiles([items[viewerIdx]]));
 window.addEventListener('resize', schedulePreview);
 
 /* ========== Inicio ========== */
