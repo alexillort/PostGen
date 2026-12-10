@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>PostGen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<style>
+  :root { --bg:#000; --stage:#0b0b0c; --s1:#161618; --s2:#222226; --ln:#2c2c31; --fg:#f2f2f4; --mut:#8a8a92; --acc:#ff3f5a; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; -webkit-user-select:none; user-select:none; }
+  textarea, input[type=text] { -webkit-user-select:text; user-select:text; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--fg); font:14px/1.35 Roboto, "Helvetica Neue", Arial, sans-serif; }
+  body { display:flex; flex-direction:column; overflow:hidden; }
+  button { font:inherit; color:inherit; background:none; border:0; padding:0; }
+  button:active { opacity:.55; }
+  svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+
+  .top { display:flex; align-items:center; gap:10px; padding:10px 12px; padding-top:calc(10px + env(safe-area-inset-top)); }
+  .top h1 { font-size:16px; font-weight:600; margin:0 auto 0 4px; letter-spacing:.2px; }
+  .pill { height:34px; padding:0 14px; border-radius:17px; background:var(--s2); display:flex; align-items:center; gap:6px; font-size:13.5px; font-weight:500; }
+  .pill.pri { background:var(--acc); color:#fff; }
+  .pill:disabled { opacity:.4; }
+  .pill .badge { background:var(--fg); color:#000; border-radius:9px; min-width:18px; height:18px; font-size:11px; display:inline-flex; align-items:center; justify-content:center; padding:0 5px; }
+
+  .stage { flex:1; min-height:0; background:var(--stage); display:flex; flex-direction:column; align-items:center; padding:14px 12px 10px; }
+  .canvasBox { flex:1; min-height:0; width:100%; position:relative; }
+  .canvasBox canvas { position:absolute; inset:0; margin:auto; max-width:100%; max-height:100%; box-shadow:0 10px 40px #000c; }
+  .nav { display:flex; align-items:center; gap:2px; margin-top:10px; background:#1b1b1e; border-radius:18px; padding:2px 4px; }
+  .nav button { width:34px; height:30px; display:flex; align-items:center; justify-content:center; }
+  .nav button svg { width:18px; height:18px; }
+  .nav span { color:var(--mut); font-size:12px; min-width:54px; text-align:center; font-variant-numeric:tabular-nums; }
+
+  .panel { background:var(--s1); border-radius:16px 16px 0 0; max-height:40vh; overflow-y:auto; padding:8px 16px 12px; }
+  .panel.closed { display:none; }
+  .ptitle { display:flex; align-items:center; justify-content:space-between; font-size:13px; font-weight:600; margin-bottom:4px; }
+  .ptitle button { color:var(--mut); width:32px; height:32px; display:flex; align-items:center; justify-content:center; margin-right:-8px; }
+  .row { margin:12px 0; }
+  .rl { display:flex; justify-content:space-between; font-size:12px; color:var(--mut); margin-bottom:6px; }
+  .rl output { color:var(--fg); font-variant-numeric:tabular-nums; }
+  input[type=range] { -webkit-appearance:none; appearance:none; width:100%; height:24px; background:none; margin:0; }
+  input[type=range]::-webkit-slider-runnable-track { height:3px; border-radius:2px; background:linear-gradient(90deg, var(--fg) var(--p,50%), var(--ln) var(--p,50%)); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:20px; height:20px; border-radius:50%; background:#fff; margin-top:-8.5px; box-shadow:0 1px 6px #0008; }
+  .seg { display:flex; background:var(--s2); border-radius:10px; padding:3px; gap:2px; }
+  .seg button { flex:1; padding:7px 4px; border-radius:8px; font-size:12.5px; color:var(--mut); white-space:nowrap; }
+  .seg button.on { background:var(--fg); color:#000; font-weight:500; }
+  .tog { display:flex; justify-content:space-between; align-items:center; padding:6px 0; font-size:13.5px; }
+  .tog input { -webkit-appearance:none; appearance:none; width:42px; height:24px; border-radius:12px; background:var(--ln); position:relative; transition:background .2s; margin:0; flex:none; }
+  .tog input::after { content:''; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; transition:left .2s; }
+  .tog input:checked { background:var(--acc); }
+  .tog input:checked::after { left:21px; }
+  textarea { width:100%; height:120px; background:var(--s2); color:var(--fg); border:0; border-radius:12px; padding:12px; font-family:inherit; font-size:15px; line-height:1.5; resize:none; outline:none; }
+  textarea::placeholder, input::placeholder { color:#5c5c64; }
+  input[type=text] { width:100%; background:var(--s2); color:var(--fg); border:0; border-radius:10px; padding:10px 12px; font-size:15px; outline:none; }
+  .hint { color:var(--mut); font-size:12px; margin-top:6px; }
+  .hscroll { display:flex; gap:10px; overflow-x:auto; scrollbar-width:none; margin:0 -16px; padding:4px 16px; }
+  .hscroll::-webkit-scrollbar { display:none; }
+  .tile { flex:none; width:66px; display:flex; flex-direction:column; align-items:center; gap:5px; font-size:11px; color:var(--mut); }
+  .tile .face { width:62px; height:62px; border-radius:12px; background:var(--s2); display:flex; align-items:center; justify-content:center; font-size:24px; color:var(--fg); border:2px solid transparent; overflow:hidden; }
+  .tile.on .face { border-color:var(--acc); }
+  .tile.on { color:var(--fg); }
+  .tile .nm { max-width:66px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .sw { width:46px; height:46px; border-radius:50%; flex:none; border:3px solid var(--s1); box-shadow:0 0 0 2px transparent; }
+  .swt { flex:none; display:flex; flex-direction:column; align-items:center; gap:5px; font-size:11px; color:var(--mut); width:56px; }
+  .swt.on .sw { box-shadow:0 0 0 2px var(--fg); }
+  .swt.on { color:var(--fg); }
+  .shape { border:2px solid currentColor; border-radius:3px; }
+  .emo { flex:none; width:46px; height:46px; border-radius:12px; background:var(--s2); font-size:24px; display:flex; align-items:center; justify-content:center; border:2px solid transparent; }
+  .emo.on { border-color:var(--acc); }
+  .btnrow { display:flex; gap:8px; margin-top:8px; }
+  .btn2 { flex:none; background:var(--s2); border-radius:10px; padding:10px 14px; font-size:13px; text-align:center; }
+
+  .tools { display:flex; overflow-x:auto; scrollbar-width:none; background:var(--s1); padding:4px 4px; padding-bottom:calc(6px + env(safe-area-inset-bottom)); }
+  .panel:not(.closed) + .tools { border-top:1px solid var(--ln); }
+  .tools::-webkit-scrollbar { display:none; }
+  .tool { flex:none; width:64px; display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px 0 6px; font-size:11px; color:var(--mut); }
+  .tool.on { color:var(--fg); }
+  .tool.on svg { color:var(--acc); }
+
+  #postsView { position:fixed; inset:0; background:var(--bg); z-index:8; display:none; flex-direction:column; }
+  #postsView.on { display:flex; }
+  .pgrid { flex:1; overflow-y:auto; padding:2px 2px 90px; display:grid; grid-template-columns:repeat(3,1fr); gap:2px; align-content:start; }
+  .pgrid .it { aspect-ratio:var(--ar); background:var(--s1); overflow:hidden; }
+  .pgrid img { width:100%; height:100%; object-fit:cover; display:block; }
+  .empty { color:var(--mut); text-align:center; padding:80px 20px; grid-column:1/-1; }
+  .pbar { position:absolute; left:0; right:0; bottom:0; display:flex; justify-content:space-around; background:var(--s1); padding:8px 6px; padding-bottom:calc(8px + env(safe-area-inset-bottom)); }
+  .pbar button { display:flex; flex-direction:column; align-items:center; gap:4px; font-size:11px; color:var(--mut); width:76px; }
+  .pbar button svg { color:var(--fg); }
+  .prog { height:2px; background:var(--s1); overflow:hidden; display:none; }
+  .prog i { display:block; height:100%; width:0; background:var(--acc); transition:width .2s; }
+  .stale { display:none; align-items:center; gap:10px; padding:8px 14px; font-size:12.5px; color:var(--mut); background:var(--s1); }
+  .stale.on { display:flex; }
+  .stale button { margin-left:auto; }
+
+  #viewer { position:fixed; inset:0; background:#000; z-index:10; display:none; flex-direction:column; }
+  #viewer.on { display:flex; }
+  #viewer .img { flex:1; display:flex; align-items:center; justify-content:center; min-height:0; padding:0 8px 12px; }
+  #viewer img { max-width:100%; max-height:100%; }
+  #toast { position:fixed; left:50%; bottom:calc(96px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:#fff; color:#000; padding:8px 14px; border-radius:18px; font-size:13px; opacity:0; transition:opacity .2s; pointer-events:none; z-index:20; max-width:88%; text-align:center; font-weight:500; }
+  #toast.on { opacity:1; }
+  .pgrid .it { position:relative; }
+  .pgrid.sel .it::after { content:''; position:absolute; top:6px; right:6px; width:20px; height:20px; border-radius:50%; border:2px solid #fff; background:#0005; }
+  .pgrid.sel .it.picked::after { background:var(--acc) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12l4 4 8-9' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/14px no-repeat; border-color:var(--acc); }
+  .pgrid.sel .it.picked img { opacity:.6; transform:scale(.94); }
+  .pgrid img { transition:transform .15s, opacity .15s; }
+  .pbar button.danger, .pbar button.danger svg { color:var(--acc); }
+  .pbar button:disabled { opacity:.35; }
+  #toast { display:flex; align-items:center; gap:12px; }
+  #toast.on { pointer-events:auto; }
+  #toastAct { color:var(--acc); font-weight:700; display:none; }
+  #toastAct.on { display:inline; }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <h1>PostGen</h1>
+  <button class="pill" id="openPosts">Posts <span class="badge" id="badge">0</span></button>
+  <button class="pill pri" id="genBtn">Generar</button>
+</div>
+
+<div class="stage">
+  <div class="canvasBox"><canvas id="preview"></canvas></div>
+  <div class="nav">
+    <button id="pvPrev" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <span id="pvLbl">—</span>
+    <button id="pvNext" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    <button id="pvDice" aria-label="Nuevo fondo"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1" fill="currentColor"/><circle cx="15" cy="15" r="1" fill="currentColor"/><circle cx="15" cy="9" r="1" fill="currentColor"/><circle cx="9" cy="15" r="1" fill="currentColor"/></svg></button>
+  </div>
+</div>
+
+<div class="panel" id="panel"></div>
+<div class="tools" id="tools"></div>
+
+<div id="postsView">
+  <div class="top">
+    <button class="pill" id="closePosts"><svg viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M15 5l-7 7 7 7"/></svg>Editar</button>
+    <h1 id="postsTitle" style="margin:0 auto">Posts</h1>
+    <button class="pill" id="selBtn">Seleccionar</button>
+  </div>
+  <div class="stale" id="stale">El estilo cambió desde que generaste <button class="pill" id="rerenderBtn">Aplicar</button></div>
+  <div class="prog" id="prog"><i></i></div>
+  <div class="pgrid" id="grid"></div>
+  <div class="pbar" id="pbarMain">
+    <button id="saveAllBtn"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Guardar todo</button>
+    <button id="shareAllBtn"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/></svg>Compartir</button>
+    <button id="diceAllBtn"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1" fill="currentColor"/><circle cx="15" cy="15" r="1" fill="currentColor"/><circle cx="15" cy="9" r="1" fill="currentColor"/><circle cx="9" cy="15" r="1" fill="currentColor"/></svg>Fondos</button>
+    <button id="zipBtn"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 3v2M12 7v2M12 11v2M10.5 15h3v3h-3z"/></svg>ZIP</button>
+  </div>
+  <div class="pbar" id="pbarSel" style="display:none">
+    <button id="selAll"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/></svg>Todos</button>
+    <button id="selSave"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Guardar</button>
+    <button id="selShare"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/></svg>Compartir</button>
+    <button id="selDel" class="danger"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>Borrar</button>
+  </div>
+</div>
+
+<div id="viewer">
+  <div class="top">
+    <button class="pill" id="vwClose"><svg viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <h1 id="vwLbl" style="margin:0 auto;font-size:13px;color:var(--mut);font-weight:400"></h1>
+    <button class="pill" id="vwDice">Otro fondo</button>
+  </div>
+  <div class="img"><img id="vwImg" alt=""></div>
+  <div class="pbar" style="position:static">
+    <button id="vwPrev"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Anterior</button>
+    <button id="vwSave"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Guardar</button>
+    <button id="vwDel" class="danger"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>Borrar</button>
+    <button id="vwShare"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/></svg>Compartir</button>
+    <button id="vwNext"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>Siguiente</button>
+  </div>
+</div>
+
+<div id="toast"><span id="toastMsg"></span><button id="toastAct"></button></div>
+<input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2,font/*,application/octet-stream" hidden>
+
+<script src="render.js"></script>
+<script src="zip.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
