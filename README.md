@@ -1,5 +1,7 @@
 # PostGen 🔥
 
+**Versión web:** https://alexillort.github.io/PostGen/ · **APK:** [Releases](https://github.com/alexillort/PostGen/releases/latest)
+
 App Android para convertir frases en posts tipo Pantone (fondo aleatorio con grano, texto curvo y burbujas de chat con efecto vidrio). Basada en el notebook de Colab *ProyectoPantone*.
 
 ## Funciones
@@ -17,6 +19,9 @@ Cada `push` a `main` ejecuta *Actions › Build APK* y publica la APK en **Relea
 Instalar: abrir la APK en Android 10+ y permitir "instalar apps desconocidas".
 
 > La llave de firma `app/postgen.keystore` está en el repo para que cada versión se actualice sobre la anterior. Si el repo es público y te preocupa, cámbiala por un secreto.
+
+## Versión web
+La misma app corre en el navegador (celular o PC). Cada push a `main` que toque `app/src/main/assets/` la publica en la rama `gh-pages` (workflow *Web (GitHub Pages)*). En la web, Guardar descarga los archivos y Compartir usa el menú del sistema si el navegador lo permite.
 
 ## Estructura
 - `app/src/main/assets/` — la app (HTML + Canvas). `render.js` es el motor de render; también se puede abrir `index.html` en Chrome para probar.
