@@ -133,10 +133,11 @@ function addGrain(ctx, W, H, g) {
 
 /* ---------- texto ---------- */
 function fontFamilyCss(S) {
-  if (S.fontFamily === 'custom') return '"PostGenCustom", sans-serif';
-  if (S.fontFamily === 'serif') return 'Georgia, "Noto Serif", serif';
-  if (S.fontFamily === 'mono') return '"Roboto Mono", monospace';
-  if (S.fontFamily === 'condensed') return '"sans-serif-condensed", "Roboto Condensed", "Arial Narrow", sans-serif';
+  const f = S.fontFamily || 'system';
+  if (f === 'custom') return '"PostGenCustom", sans-serif';
+  if (f.startsWith('gf:')) return `"${f.slice(3)}", "Helvetica Neue", Roboto, Arial, sans-serif`;
+  if (f === 'serif') return 'Georgia, "Noto Serif", serif';
+  if (f === 'mono') return '"Roboto Mono", monospace';
   return '"Helvetica Neue", Roboto, Arial, sans-serif';
 }
 const fontCss = (S, px) => `${S.fontWeight} ${px}px ${fontFamilyCss(S)}`;
