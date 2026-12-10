@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121014">
+<title>PostGen</title>
+<style>
+  :root { --bg:#121014; --card:#1d1a20; --card2:#26222a; --line:#38323d; --fg:#f4eef2; --mut:#a79ca8; --acc:#ff3b4e; --acc2:#ff7a59; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--fg); font:15px/1.4 Roboto, "Helvetica Neue", Arial, sans-serif; }
+  body { display:flex; flex-direction:column; overflow:hidden; }
+  header { padding:12px 16px 8px; display:flex; align-items:center; gap:10px; }
+  header h1 { font-size:20px; margin:0; letter-spacing:.3px; }
+  header h1 span { background:linear-gradient(90deg,var(--acc),var(--acc2)); -webkit-background-clip:text; color:transparent; }
+  header .sub { color:var(--mut); font-size:12px; margin-left:auto; }
+  main { flex:1; overflow:hidden; position:relative; }
+  section.tab { position:absolute; inset:0; overflow-y:auto; padding:4px 16px 24px; display:none; }
+  section.tab.on { display:block; }
+  nav { display:flex; border-top:1px solid var(--line); background:var(--card); padding-bottom:env(safe-area-inset-bottom); }
+  nav button { flex:1; background:none; border:0; color:var(--mut); padding:10px 0 12px; font-size:12px; display:flex; flex-direction:column; align-items:center; gap:2px; }
+  nav button b { font-size:20px; font-weight:400; }
+  nav button.on { color:var(--fg); }
+  nav button.on b { filter:drop-shadow(0 0 6px var(--acc)); }
+  textarea { width:100%; min-height:42vh; background:var(--card); color:var(--fg); border:1px solid var(--line); border-radius:14px; padding:12px; font:15px/1.5 inherit; resize:vertical; }
+  .hint { color:var(--mut); font-size:12.5px; margin:6px 2px 14px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .btn { border:1px solid var(--line); background:var(--card2); color:var(--fg); border-radius:12px; padding:10px 14px; font-size:14px; }
+  .btn:active { transform:scale(.97); }
+  .btn.pri { background:linear-gradient(90deg,var(--acc),var(--acc2)); border:0; font-weight:600; }
+  .btn.big { width:100%; padding:15px; font-size:16px; margin-top:12px; }
+  .btn:disabled { opacity:.45; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin:6px 0 4px; }
+  .chip { border:1px solid var(--line); background:var(--card); color:var(--fg); border-radius:999px; padding:7px 12px; font-size:13px; }
+  .chip.on { border-color:var(--acc); background:#3a1a22; }
+  h3 { font-size:13px; color:var(--mut); text-transform:uppercase; letter-spacing:.8px; margin:16px 2px 6px; font-weight:600; }
+  /* estilo */
+  #styleTab { padding-top:0; }
+  .previewWrap { position:sticky; top:0; z-index:2; background:var(--bg); padding:4px 0 10px; }
+  #preview { display:block; margin:0 auto; max-height:40vh; max-width:100%; border-radius:10px; box-shadow:0 6px 24px #0008; background:#222; }
+  .pvbar { display:flex; justify-content:center; gap:8px; margin-top:8px; align-items:center; }
+  .pvbar .lbl { color:var(--mut); font-size:12px; max-width:45%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  details { background:var(--card); border:1px solid var(--line); border-radius:14px; margin:8px 0; }
+  summary { padding:12px 14px; font-weight:600; list-style:none; display:flex; justify-content:space-between; }
+  summary::after { content:'▾'; color:var(--mut); }
+  details[open] summary::after { content:'▴'; }
+  .ctl { padding:6px 14px 10px; }
+  .ctl label { display:flex; justify-content:space-between; font-size:13px; color:var(--mut); }
+  .ctl label output { color:var(--fg); font-variant-numeric:tabular-nums; }
+  input[type=range] { width:100%; accent-color:var(--acc); height:28px; }
+  input[type=text], select { width:100%; background:var(--card2); color:var(--fg); border:1px solid var(--line); border-radius:10px; padding:9px; font-size:15px; margin-top:4px; }
+  .switch { display:flex; justify-content:space-between; align-items:center; padding:10px 14px; font-size:14px; }
+  .switch input { width:22px; height:22px; accent-color:var(--acc); }
+  /* posts */
+  .toolbar { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:6px 0 10px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:10px; }
+  .grid .it { position:relative; border-radius:10px; overflow:hidden; background:var(--card); aspect-ratio:var(--ar); }
+  .grid img { width:100%; height:100%; object-fit:cover; display:block; }
+  .grid .it .n { position:absolute; left:6px; top:6px; background:#0009; border-radius:6px; padding:1px 6px; font-size:11px; }
+  .grid .it.busy::after { content:''; position:absolute; inset:0; background:#0006 url() center; }
+  .empty { color:var(--mut); text-align:center; padding:60px 20px; }
+  .progress { height:6px; background:var(--card2); border-radius:99px; overflow:hidden; margin:8px 0; display:none; }
+  .progress i { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--acc),var(--acc2)); transition:width .2s; }
+  .stale { display:none; background:#3a2a12; border:1px solid #7a5a22; border-radius:12px; padding:10px 12px; font-size:13px; margin-bottom:10px; align-items:center; gap:10px; }
+  .stale.on { display:flex; }
+  .stale .btn { padding:7px 10px; font-size:13px; margin-left:auto; white-space:nowrap; }
+  /* visor */
+  #viewer { position:fixed; inset:0; background:#000e; z-index:10; display:none; flex-direction:column; }
+  #viewer.on { display:flex; }
+  #viewer .img { flex:1; display:flex; align-items:center; justify-content:center; padding:12px; min-height:0; }
+  #viewer img { max-width:100%; max-height:100%; border-radius:8px; }
+  #viewer .acts { display:flex; gap:8px; padding:12px; padding-bottom:calc(12px + env(safe-area-inset-bottom)); flex-wrap:wrap; justify-content:center; }
+  #viewer .top { display:flex; justify-content:space-between; align-items:center; padding:12px; color:var(--mut); font-size:13px; }
+  #toast { position:fixed; left:50%; bottom:90px; transform:translateX(-50%); background:#000d; color:#fff; padding:10px 16px; border-radius:12px; font-size:14px; opacity:0; transition:opacity .25s; pointer-events:none; z-index:20; max-width:90%; text-align:center; }
+  #toast.on { opacity:1; }
+</style>
+</head>
+<body>
+<header>
+  <h1><span>PostGen</span></h1>
+  <div class="sub" id="countLbl"></div>
+</header>
+<main>
+  <!-- TEXTO -->
+  <section class="tab on" id="textTab">
+    <h3>Frases</h3>
+    <textarea id="phrases" placeholder="Pega aquí tus frases, una por línea.&#10;&#10;Las líneas vacías se ignoran.&#10;Usa | para forzar un salto de línea dentro de una frase."></textarea>
+    <div class="hint">Una frase por línea = un post. Usa <b>|</b> para forzar un salto de línea.</div>
+    <div class="row">
+      <button class="btn" id="pasteBtn">📋 Pegar</button>
+      <button class="btn" id="clearBtn">🗑️ Limpiar</button>
+    </div>
+    <h3>Formato del post</h3>
+    <div class="chips" id="ratioChips"></div>
+    <h3>Paleta de fondo</h3>
+    <div class="chips" id="paletteChips"></div>
+    <button class="btn pri big" id="genBtn">✨ Generar posts</button>
+  </section>
+
+  <!-- ESTILO -->
+  <section class="tab" id="styleTab">
+    <div class="previewWrap">
+      <canvas id="preview"></canvas>
+      <div class="pvbar">
+        <button class="btn" id="pvPrev">◀</button>
+        <span class="lbl" id="pvLbl"></span>
+        <button class="btn" id="pvNext">▶</button>
+        <button class="btn pri" id="pvDice">🎲 Fondo</button>
+      </div>
+    </div>
+    <div id="controls"></div>
+    <button class="btn big" id="resetBtn">↺ Restablecer estilo</button>
+  </section>
+
+  <!-- POSTS -->
+  <section class="tab" id="postsTab">
+    <div class="stale" id="stale">El estilo cambió desde que generaste. <button class="btn" id="rerenderBtn">Aplicar estilo</button></div>
+    <div class="progress" id="prog"><i></i></div>
+    <div class="toolbar">
+      <button class="btn" id="saveAllBtn">💾 Guardar todo</button>
+      <button class="btn" id="shareAllBtn">☁️ Compartir todo</button>
+      <button class="btn" id="zipBtn">🗜️ Descargar ZIP</button>
+      <button class="btn" id="diceAllBtn">🎲 Fondos nuevos</button>
+    </div>
+    <div class="grid" id="grid"></div>
+    <div class="empty" id="empty">Aún no hay posts.<br>Pega tus frases y toca <b>Generar</b>.</div>
+  </section>
+</main>
+<nav>
+  <button data-tab="textTab" class="on"><b>✏️</b>Texto</button>
+  <button data-tab="styleTab"><b>🎨</b>Estilo</button>
+  <button data-tab="postsTab"><b>🖼️</b>Posts</button>
+</nav>
+
+<div id="viewer">
+  <div class="top"><span id="vwLbl"></span><button class="btn" id="vwClose">✕</button></div>
+  <div class="img"><img id="vwImg" alt=""></div>
+  <div class="acts">
+    <button class="btn" id="vwPrev">◀</button>
+    <button class="btn" id="vwDice">🎲 Fondo</button>
+    <button class="btn" id="vwSave">💾 Guardar</button>
+    <button class="btn pri" id="vwShare">↗ Compartir</button>
+    <button class="btn" id="vwNext">▶</button>
+  </div>
+</div>
+<div id="toast"></div>
+<input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2,font/*,application/octet-stream" hidden>
+
+<script src="render.js"></script>
+<script src="zip.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
